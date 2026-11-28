@@ -2,13 +2,29 @@
   "name": "@silinx/clang-arm",
   "version": "__VERSION__",
   "description": "LLVM's clang and lld in WebAssembly, the ARM back end only, with an ARM sysroot (compiler-rt's builtins, picolibc): Cortex-A9 bare-metal programs compiled in the browser (Silinx)",
-  "license": "SEE LICENSE IN THIRD-PARTY-NOTICES",
-  "repository": { "type": "git", "url": "git+https://github.com/pmnmalo/clang-arm.git" },
+  "license": "Apache-2.0 WITH LLVM-exception AND Apache-2.0 AND ISC AND BSD-3-Clause",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pmnmalo/clang-arm.git"
+  },
   "homepage": "https://github.com/pmnmalo/clang-arm",
-  "bugs": { "url": "https://github.com/pmnmalo/clang-arm/issues" },
+  "bugs": {
+    "url": "https://github.com/pmnmalo/clang-arm/issues"
+  },
   "type": "module",
-  "files": ["lib/api.d.ts", "gen/bundle.js", "gen/*-resources.tar", "gen/*.wasm", "LICENSE", "LICENSE-YoWASP.txt", "THIRD-PARTY-NOTICES"],
-  "exports": { "types": "./lib/api.d.ts", "default": "./gen/bundle.js" },
+  "files": [
+    "lib/api.d.ts",
+    "gen/bundle.js",
+    "gen/*-resources.tar",
+    "gen/*.wasm",
+    "LICENSE",
+    "LICENSE-YoWASP.txt",
+    "LICENSE-third-party.txt"
+  ],
+  "exports": {
+    "types": "./lib/api.d.ts",
+    "default": "./gen/bundle.js"
+  },
   "types": "./lib/api.d.ts",
   "devDependencies": {
     "@bytecodealliance/jco": "1.15.1",

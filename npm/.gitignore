@@ -4,3 +4,5 @@
 /dist
 /*.wasm
 /gen
+/LICENSE
+/LICENSE-third-party.txt

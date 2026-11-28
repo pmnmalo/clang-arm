@@ -91,7 +91,7 @@ jobs:
         env:
           RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
         run: |
-          cp LICENSE THIRD-PARTY-NOTICES npm/
+          cp LICENSE npm/ && cp THIRD-PARTY-NOTICES npm/LICENSE-third-party.txt
           cd npm
           node prepare.mjs
           npm install --no-audit --no-fund > /dev/null
