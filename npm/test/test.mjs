@@ -16,9 +16,13 @@ const files = {
 const t0 = Date.now();
 let out = '';
 const stderr = (b) => { if (b) out += new TextDecoder().decode(b); };
-let tree = await runClang(['clang', ...FLAGS, '-c', 'startup.S', '-o', 'startup.o'], files, { stderr });
-tree = await runClang(['clang', ...FLAGS, '-c', 'main.c', '-o', 'main.o'], tree, { stderr });
-tree = await commands['ld.lld'](['-T', 'link.ld', 'startup.o', 'main.o', '-L/usr/arm-none-eabi/lib', '--start-group', '-lc', '-lclang_rt.builtins', '--end-group', '-o', 'prog.elf'], tree, { stderr });
+// (a step that fails says the tool's messages)
+const step = async (what, run) => {
+  try { return await run(); } catch (e) { console.error(`${what}: exit ${e.code}\n${out}`); process.exit(1); }
+};
+let tree = await step('clang startup.S', () => runClang(['clang', ...FLAGS, '-c', 'startup.S', '-o', 'startup.o'], files, { stderr }));
+tree = await step('clang main.c', () => runClang(['clang', ...FLAGS, '-c', 'main.c', '-o', 'main.o'], tree, { stderr }));
+tree = await step('ld.lld', () => commands['ld.lld'](['-T', 'link.ld', 'startup.o', 'main.o', '-L/usr/arm-none-eabi/lib', '--start-group', '-lc', '-lclang_rt.builtins', '--end-group', '-o', 'prog.elf'], tree, { stderr }));
 assert.equal(out, '', 'no message');
 let txt = '';
 await commands.readobj(['--file-headers', '--sections', '--symbols', 'prog.elf'], tree, { stdout: (b) => { if (b) txt += new TextDecoder().decode(b); } });

@@ -98,6 +98,10 @@ jobs:
           npm run all > ../package.log 2>&1 || { tail -40 ../package.log; exit 1; }
           mkdir -p dist && npm pack --pack-destination dist
           ls -l gen dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: npm/dist/*.tgz
       - name: Test (Node 22 and 24)
         run: |
           node npm/test/test.mjs npm
@@ -105,10 +109,6 @@ jobs:
         with:
           node-version: 22
       - run: node npm/test/test.mjs npm
-      - uses: actions/upload-artifact@v4
-        with:
-          name: npm-package
-          path: npm/dist/*.tgz
 
   publish:
     needs: wasi
