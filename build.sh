@@ -78,7 +78,8 @@ cp "$RT" $SYSROOT/arm-none-eabi/lib/libclang_rt.builtins.a
 
 cat >picolibc-cross.txt <<END
 [binaries]
-c = ['$NATIVE/clang', '--target=${TARGET}', $(for f in ${ARM_FLAGS}; do printf "'%s', " $f; done)'-nostdlib', '-fuse-ld=lld']
+c = ['$NATIVE/clang', '--target=${TARGET}', $(for f in ${ARM_FLAGS}; do printf "'%s', " $f; done)'-nostdlib']
+c_ld = 'lld'
 ar = '$NATIVE/llvm-ar'
 nm = '$NATIVE/llvm-nm'
 strip = '$NATIVE/llvm-strip'
@@ -93,8 +94,10 @@ END
 rm -rf picolibc-build
 meson setup picolibc-build picolibc-src --cross-file picolibc-cross.txt \
   -Dmultilib=false -Dpicocrt=false -Dsemihost=false -Dtests=false -Dspecsdir=none \
+  -Dthread-local-storage=false \
   -Dprefix=$SYSROOT/arm-none-eabi -Dincludedir=include -Dlibdir=lib
 ninja -C picolibc-build install
+# (no thread-local storage: a bare-metal program on CPU 0, whose startup sets none up)
 # (the sysroot's files only: libc.a, libm.a and the headers)
 ls $SYSROOT/arm-none-eabi/lib
 echo "${LLVM_VERSION}" > arm-prefix/llvm-version
