@@ -7,7 +7,8 @@ import { instantiate } from '../gen/llvm.js';
 import { Exit } from '@yowasp/runtime';
 export { Exit } from '@yowasp/runtime';
 
-const llvm = new Application(resources, instantiate, 'silinx-clang-arm');
+// (argv0 a name ending in llvm: the llvm-driver takes its tool from the next argument, as YoWASP's yowasp-llvm)
+const llvm = new Application(resources, instantiate, 'silinx-llvm');
 const runLLVM = llvm.run.bind(llvm);
 
 function subcommand(command, subcommandName) {
