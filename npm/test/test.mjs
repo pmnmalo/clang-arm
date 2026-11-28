@@ -24,6 +24,12 @@ let tree = await step('clang startup.S', () => runClang(['clang', ...FLAGS, '-c'
 tree = await step('clang main.c', () => runClang(['clang', ...FLAGS, '-c', 'main.c', '-o', 'main.o'], tree, { stderr }));
 tree = await step('ld.lld', () => commands['ld.lld'](['-T', 'link.ld', 'startup.o', 'main.o', '-L/usr/arm-none-eabi/lib', '--start-group', '-lc', '-lclang_rt.builtins', '--end-group', '-o', 'prog.elf'], tree, { stderr }));
 assert.equal(out, '', 'no message');
+// (a header with __has_include last, <stdint.h>: its output closed with no error, patches/llvm-wasi-close-errno.patch)
+for (const [name, text] of [['stdint.c', '#include <stdint.h>\nuint32_t f(uint32_t a) { return a / 3u; }\n'], ['has.c', '#if __has_include(<no_such_header.h>)\n#endif\nint g(int a) { return a + 1; }\n']]) {
+  const t = await step(`clang ${name}`, () => runClang(['clang', ...FLAGS, '-c', name, '-o', 'x.o'], { [name]: text }, { stderr }));
+  assert.ok(t['x.o'] instanceof Uint8Array && t['x.o'].length > 0, name);
+}
+assert.equal(out, '', 'no message');
 let txt = '';
 await commands.readobj(['--file-headers', '--sections', '--symbols', 'prog.elf'], tree, { stdout: (b) => { if (b) txt += new TextDecoder().decode(b); } });
 assert.match(txt, /Format: elf32-littlearm/);

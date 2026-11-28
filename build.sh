@@ -34,6 +34,8 @@ fetch() { # <dir> <repo> <commit>
   test "$(git -C "$1" rev-parse HEAD)" = "$3"
 }
 fetch llvm-src $LLVM_REPO $LLVM_REF
+# (our patches on YoWASP's: patches/*.patch, each said in its header)
+for p in $HERE/patches/*.patch; do git -C llvm-src apply --reverse --check "$p" 2>/dev/null || git -C llvm-src apply "$p"; done   # (applied once; one that no longer applies fails the build)
 fetch picolibc-src $PICOLIBC_REPO $PICOLIBC_REF
 export SOURCE_DATE_EPOCH=$(git -C llvm-src log -1 --format=%ct)
 
