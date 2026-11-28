@@ -23,6 +23,8 @@ WASI_VER=29
 STAGES=${*:-native sysroot wasi}
 has() { case " $STAGES " in *" $1 "*) return 0 ;; esac; return 1; }
 TARGET=armv7a-none-eabi
+# (compiler-rt's builtins know the architecture as armv7, not armv7a: the same ARMv7-A with -mcpu=cortex-a9)
+RT_TARGET=armv7-none-eabi
 ARM_FLAGS="-mcpu=cortex-a9 -marm -mfloat-abi=soft"
 HERE=$(pwd)
 
@@ -62,7 +64,7 @@ cp -r native-build/lib/clang/*/include $SYSROOT/include
 cmake -G Ninja -B builtins-build -S llvm-src/compiler-rt \
   -DCMAKE_SYSTEM_NAME=Generic -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
   -DCMAKE_C_COMPILER=$NATIVE/clang -DCMAKE_ASM_COMPILER=$NATIVE/clang -DCMAKE_AR=$NATIVE/llvm-ar -DCMAKE_NM=$NATIVE/llvm-nm -DCMAKE_RANLIB=$NATIVE/llvm-ranlib \
-  -DCMAKE_C_COMPILER_TARGET=${TARGET} -DCMAKE_ASM_COMPILER_TARGET=${TARGET} \
+  -DCMAKE_C_COMPILER_TARGET=${RT_TARGET} -DCMAKE_ASM_COMPILER_TARGET=${RT_TARGET} \
   -DCMAKE_C_FLAGS="${ARM_FLAGS} -O2 -ffunction-sections -fdata-sections" -DCMAKE_ASM_FLAGS="${ARM_FLAGS}" \
   -DLLVM_CMAKE_DIR=$HERE/native-build/lib/cmake/llvm \
   -DCOMPILER_RT_BAREMETAL_BUILD=ON -DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON -DCOMPILER_RT_BUILD_BUILTINS=ON \
@@ -70,7 +72,9 @@ cmake -G Ninja -B builtins-build -S llvm-src/compiler-rt \
   -DCOMPILER_RT_BUILD_MEMPROF=OFF -DCOMPILER_RT_BUILD_ORC=OFF -DCOMPILER_RT_BUILD_CTX_PROFILE=OFF -DCOMPILER_RT_INCLUDE_TESTS=OFF \
   -DCOMPILER_RT_OS_DIR=baremetal -DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=OFF
 cmake --build builtins-build
-cp "$(find builtins-build -name 'libclang_rt.builtins*.a' | head -1)" $SYSROOT/arm-none-eabi/lib/libclang_rt.builtins.a
+RT=$(find builtins-build -name 'libclang_rt.builtins*.a' | head -1)
+test -n "$RT" || { echo "compiler-rt made no builtins library"; exit 1; }
+cp "$RT" $SYSROOT/arm-none-eabi/lib/libclang_rt.builtins.a
 
 cat >picolibc-cross.txt <<END
 [binaries]
