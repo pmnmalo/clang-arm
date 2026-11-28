@@ -137,4 +137,4 @@ jobs:
       - name: Stage on npm
         run: |
           npm install -g npm@12
-          npm stage publish dist/*.tgz --provenance --access public
+          npm stage publish ./dist/*.tgz --provenance --access public   # (./: npm reads dist/x.tgz as a GitHub user/repo)
