@@ -102,6 +102,10 @@ jobs:
         with:
           name: npm-package
           path: npm/dist/*.tgz
+      - name: Publish check (npm's own checks, nothing sent)
+        run: |
+          npm install -g npm@12 > /dev/null
+          npm publish ./dist/*.tgz --dry-run --access public --tag latest 2>&1 | tail -3
       - name: Test the packed package (Node 22 and 24)
         run: |
           mkdir -p packed && tar xzf npm/dist/*.tgz -C packed
@@ -137,4 +141,4 @@ jobs:
       - name: Stage on npm
         run: |
           npm install -g npm@12
-          npm stage publish ./dist/*.tgz --provenance --access public   # (./: npm reads dist/x.tgz as a GitHub user/repo)
+          npm stage publish ./dist/*.tgz --provenance --access public --tag latest   # (./: npm reads dist/x.tgz as a GitHub user/repo; --tag: the version, <llvm>-<build>, is a prerelease's)
