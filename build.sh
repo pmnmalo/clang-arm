@@ -78,7 +78,7 @@ cp "$RT" $SYSROOT/arm-none-eabi/lib/libclang_rt.builtins.a
 
 cat >picolibc-cross.txt <<END
 [binaries]
-c = ['$NATIVE/clang', '--target=${TARGET}', $(for f in ${ARM_FLAGS}; do printf "'%s', " $f; done)'-nostdlib']
+c = ['$NATIVE/clang', '--target=${TARGET}', $(for f in ${ARM_FLAGS}; do printf "'%s', " $f; done)'-nostdlib', '-fuse-ld=lld']
 ar = '$NATIVE/llvm-ar'
 nm = '$NATIVE/llvm-nm'
 strip = '$NATIVE/llvm-strip'
