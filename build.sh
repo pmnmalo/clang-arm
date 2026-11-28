@@ -92,7 +92,7 @@ skip_sanity_check = true
 END
 rm -rf picolibc-build
 meson setup picolibc-build picolibc-src --cross-file picolibc-cross.txt \
-  -Dmultilib=false -Dpicocrt=false -Dsemihost=false -Dtests=false -Dspecsdir=none -Dnewlib-nano-malloc=true \
+  -Dmultilib=false -Dpicocrt=false -Dsemihost=false -Dtests=false -Dspecsdir=none \
   -Dprefix=$SYSROOT/arm-none-eabi -Dincludedir=include -Dlibdir=lib
 ninja -C picolibc-build install
 # (the sysroot's files only: libc.a, libm.a and the headers)
