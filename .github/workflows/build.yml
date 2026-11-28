@@ -1,0 +1,138 @@
+# clang-arm: clang and lld in WebAssembly with the ARM back end only, and their ARM sysroot (build.sh), packaged as
+# @silinx/clang-arm and tested in Node (npm/test/test.mjs: a Cortex-A9 bare-metal program compiled, linked, read back).
+# Two jobs: the native LLVM and the sysroot (compiler-rt's builtins, picolibc), then clang and lld for WASI (with the
+# first one's tablegens) and the package. A v* tag's run (v22.1.0-1: the LLVM's version and a build number) publishes
+# the package as a release and stages it on npm (npm's trusted publishing: this repository and workflow, set on the
+# package's settings at npmjs.com; public once the maintainer approves it, with 2FA: npm stage approve <id>).
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build ccache python3-pip > /dev/null
+          pip install --user -q meson==1.9.1
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: native-${{ hashFiles('build.sh') }}-${{ github.run_id }}
+          restore-keys: native-
+      - name: The native LLVM and the ARM sysroot
+        timeout-minutes: 330
+        run: |
+          ccache --max-size=4G -z > /dev/null
+          ./build.sh native sysroot > build-native.log 2>&1 || { tail -60 build-native.log; exit 1; }
+          ccache -s | tail -5
+          tar cf native.tar native-build/bin/llvm-tblgen native-build/bin/llvm-min-tblgen native-build/bin/clang-tblgen arm-prefix
+      # (ccache's cache saved even when the build failed or ran out of time: the next run goes on from it)
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ~/.cache/ccache
+          key: native-${{ hashFiles('build.sh') }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native
+          path: native.tar
+          retention-days: 7
+
+  wasi:
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: native
+      - name: Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build ccache > /dev/null
+          tar xf native.tar
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: wasi-${{ hashFiles('build.sh') }}-${{ github.run_id }}
+          restore-keys: wasi-
+      - name: clang and lld for WASI
+        timeout-minutes: 330
+        run: |
+          ccache --max-size=4G -z > /dev/null
+          ./build.sh wasi > build-wasi.log 2>&1 || { tail -60 build-wasi.log; exit 1; }
+          ccache -s | tail -5
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ~/.cache/ccache
+          key: wasi-${{ hashFiles('build.sh') }}-${{ github.run_id }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: The package
+        env:
+          RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+        run: |
+          cp LICENSE THIRD-PARTY-NOTICES npm/
+          cd npm
+          node prepare.mjs
+          npm install --no-audit --no-fund > /dev/null
+          npm run all > ../package.log 2>&1 || { tail -40 ../package.log; exit 1; }
+          mkdir -p dist && npm pack --pack-destination dist
+          ls -l gen dist
+      - name: Test (Node 22 and 24)
+        run: |
+          node npm/test/test.mjs npm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node npm/test/test.mjs npm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: npm/dist/*.tgz
+
+  publish:
+    needs: wasi
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.tgz --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
+            --notes "clang and lld (LLVM ${GITHUB_REF_NAME%-*}) in WebAssembly with the ARM back end only, and their ARM sysroot (compiler-rt's builtins, picolibc), for Silinx: the npm package @silinx/clang-arm, run by @yowasp/runtime (bundled). Built and tested by this tag's CI run."
+      - name: Stage on npm
+        run: |
+          npm install -g npm@12
+          npm stage publish dist/*.tgz --provenance --access public

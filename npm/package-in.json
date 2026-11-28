@@ -1,0 +1,24 @@
+{
+  "name": "@silinx/clang-arm",
+  "version": "__VERSION__",
+  "description": "LLVM's clang and lld in WebAssembly, the ARM back end only, with an ARM sysroot (compiler-rt's builtins, picolibc): Cortex-A9 bare-metal programs compiled in the browser (Silinx)",
+  "license": "SEE LICENSE IN THIRD-PARTY-NOTICES",
+  "repository": { "type": "git", "url": "git+https://github.com/pmnmalo/clang-arm.git" },
+  "homepage": "https://github.com/pmnmalo/clang-arm",
+  "bugs": { "url": "https://github.com/pmnmalo/clang-arm/issues" },
+  "type": "module",
+  "files": ["lib/api.d.ts", "gen/bundle.js", "gen/*-resources.tar", "gen/*.wasm", "LICENSE", "LICENSE-YoWASP.txt", "THIRD-PARTY-NOTICES"],
+  "exports": { "types": "./lib/api.d.ts", "default": "./gen/bundle.js" },
+  "types": "./lib/api.d.ts",
+  "devDependencies": {
+    "@bytecodealliance/jco": "1.15.1",
+    "@yowasp/runtime": "11.0.72",
+    "esbuild": "0.25.11"
+  },
+  "scripts": {
+    "transpile": "jco new ../llvm-build/bin/llvm --wasi-command --output llvm.wasm && jco transpile llvm.wasm --instantiation async --no-typescript --no-namespaced-exports --map 'wasi:io/*=runtime#io' --map 'wasi:cli/*=runtime#cli' --map 'wasi:clocks/*=runtime#*' --map 'wasi:filesystem/*=runtime#fs' --map 'wasi:random/*=runtime#random' --out-dir gen/",
+    "pack": "yowasp-pack-resources gen/llvm-resources.js gen ../arm-prefix/usr usr",
+    "build": "esbuild --bundle lib/api.js --outfile=gen/bundle.js --format=esm --platform=node",
+    "all": "npm run transpile && npm run pack && npm run build"
+  }
+}
