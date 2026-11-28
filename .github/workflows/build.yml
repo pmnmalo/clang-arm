@@ -105,7 +105,7 @@ jobs:
       - name: Publish check (npm's own checks, nothing sent)
         run: |
           npm install -g npm@12 > /dev/null
-          npm publish ./dist/*.tgz --dry-run --access public --tag latest > ../publish-check.log 2>&1 || { tail -20 ../publish-check.log; exit 1; }
+          npm publish ./npm/dist/*.tgz --dry-run --access public --tag latest > ../publish-check.log 2>&1 || { tail -20 ../publish-check.log; exit 1; }
       - name: Test the packed package (Node 22 and 24)
         run: |
           mkdir -p packed && tar xzf npm/dist/*.tgz -C packed
