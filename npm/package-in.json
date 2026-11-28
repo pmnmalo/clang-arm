@@ -15,7 +15,7 @@
   "files": [
     "lib/api.d.ts",
     "gen/bundle.js",
-    "gen/*-resources.tar",
+    "gen/*-resources*.tar",
     "gen/*.wasm",
     "LICENSE",
     "LICENSE-YoWASP.txt",

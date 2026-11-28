@@ -102,13 +102,15 @@ jobs:
         with:
           name: npm-package
           path: npm/dist/*.tgz
-      - name: Test (Node 22 and 24)
+      - name: Test the packed package (Node 22 and 24)
         run: |
-          node npm/test/test.mjs npm
+          mkdir -p packed && tar xzf npm/dist/*.tgz -C packed
+          ln -s "$PWD/npm/node_modules" packed/package/node_modules
+          node npm/test/test.mjs packed/package
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node npm/test/test.mjs npm
+      - run: node npm/test/test.mjs packed/package
 
   publish:
     needs: wasi
