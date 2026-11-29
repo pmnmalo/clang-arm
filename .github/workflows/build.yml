@@ -2,8 +2,8 @@
 # @silinx/clang-arm and tested in Node (npm/test/test.mjs: a Cortex-A9 bare-metal program compiled, linked, read back).
 # Two jobs: the native LLVM and the sysroot (compiler-rt's builtins, picolibc), then clang and lld for WASI (with the
 # first one's tablegens) and the package. A v* tag's run (v22.1.0-1: the LLVM's version and a build number) publishes
-# the package as a release and stages it on npm (npm's trusted publishing: this repository and workflow, set on the
-# package's settings at npmjs.com; public once the maintainer approves it, with 2FA: npm stage approve <id>).
+# the package as a release and on npm with provenance (npm's trusted publishing: this repository and workflow, set on the
+# package's settings at npmjs.com; no token).
 name: build
 
 on:
@@ -141,4 +141,4 @@ jobs:
       - name: Stage on npm
         run: |
           npm install -g npm@12
-          npm stage publish ./dist/*.tgz --provenance --access public --tag latest   # (./: npm reads dist/x.tgz as a GitHub user/repo; --tag: the version, <llvm>-<build>, is a prerelease's)
+          npm publish ./dist/*.tgz --provenance --access public --tag latest   # (./: npm reads dist/x.tgz as a GitHub user/repo; --tag: the version, <llvm>-<build>, is a prerelease's)

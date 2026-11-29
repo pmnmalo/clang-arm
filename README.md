@@ -29,7 +29,7 @@ The sysroot is at `/usr` in the tools' file system: clang's resource headers in 
 `./build.sh [native sysroot wasi]` on Linux (x86-64), then `npm/`: `node prepare.mjs && npm install && npm run all`. The
 versions are pinned in `build.sh`. `.github/workflows/build.yml` builds the package, tests it in Node
 (`npm/test/test.mjs`), and on a `v*` tag (the LLVM's version and a build number: `v22.1.0-1`) publishes it as a release
-and stages it on npm.
+and on npm, with provenance (trusted publishing, no token).
 
 ## Licence
 
