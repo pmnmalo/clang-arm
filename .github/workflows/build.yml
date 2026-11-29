@@ -138,7 +138,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/*.tgz --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
             --notes "clang and lld (LLVM ${GITHUB_REF_NAME%-*}) in WebAssembly with the ARM back end only, and their ARM sysroot (compiler-rt's builtins, picolibc), for Silinx: the npm package @silinx/clang-arm, run by @yowasp/runtime (bundled). Built and tested by this tag's CI run."
-      - name: Stage on npm
+      - name: Publish on npm
         run: |
           npm install -g npm@12
           npm publish ./dist/*.tgz --provenance --access public --tag latest   # (./: npm reads dist/x.tgz as a GitHub user/repo; --tag: the version, <llvm>-<build>, is a prerelease's)
