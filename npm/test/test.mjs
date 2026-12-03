@@ -1,6 +1,9 @@
 // The package's test: a Cortex-A9 bare-metal program (its vectors at 0, in the Zynq's OCM, as Silinx links a PS program)
 // compiled and linked in WebAssembly, with picolibc (memcpy, strlen) and compiler-rt (a division: __aeabi_uidiv, the
-// Cortex-A9 having no divide instruction in the ARM state); the ELF read back by llvm-readobj. Run in Node:
+// Cortex-A9 having no divide instruction in the ARM state); the ELF read back by llvm-readobj. Then, for each Thumb
+// multilib (a Cortex-M3, a Cortex-M4 soft float and hard float, as Silinx's STM32 boards link them), a program with
+// floating point, sqrtf, snprintf and a 64-bit division linked with its folder's picolibc and compiler-rt, their
+// libraries' build attributes those of a microcontroller in Thumb. Run in Node:
 //   node test/test.mjs [<the package's folder>]
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -37,3 +40,38 @@ assert.match(txt, /Machine: EM_ARM/);
 assert.match(txt, /Entry: 0x0\b/);
 for (const sym of ['_start', 'main', 'memcpy', 'strlen', '__aeabi_uidiv']) assert.match(txt, new RegExp(`Name: ${sym} `), sym);
 console.log(`@silinx/clang-arm ${version}: a Cortex-A9 program compiled and linked in ${Date.now() - t0} ms; its ELF's entry 0, memcpy, strlen and __aeabi_uidiv linked`);
+
+// the Thumb multilibs: their folder, clang's target and flags, the helpers soft float links
+const THUMB = [
+  ['thumb/v7-m/nofp', ['--target=thumbv7m-none-eabi', '-mcpu=cortex-m3', '-mthumb', '-mfloat-abi=soft'], true],
+  ['thumb/v7e-m/nofp', ['--target=thumbv7em-none-eabi', '-mcpu=cortex-m4', '-mthumb', '-mfloat-abi=soft'], true],
+  ['thumb/v7e-m+fp/hard', ['--target=thumbv7em-none-eabihf', '-mcpu=cortex-m4', '-mthumb', '-mfloat-abi=hard', '-mfpu=fpv4-sp-d16'], false],
+];
+const thumb = {
+  'm.c': '#include <stdint.h>\n#include <stdio.h>\n#include <math.h>\nextern uint32_t _estack;\nint main(void);\n'
+    + 'void reset(void) { main(); for (;;) { } }\n'
+    + '__attribute__((section(".isr_vector"), used)) void (* const vectors[])(void) = { (void (*)(void)) &_estack, reset };\n'
+    + 'volatile float x = 2.0f; volatile uint64_t big = 12345678901234ull; char buf[32];\n'
+    + 'int main(void) { float r = sqrtf(x) * 1.5f; snprintf(buf, sizeof buf, "%d %lu", (int) (r * 100), (unsigned long) (big / 1000u)); return 0; }\n',
+  'm.ld': 'ENTRY(reset)\nMEMORY { FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 512K\n RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 96K }\n'
+    + 'SECTIONS {\n  .isr_vector : { KEEP(*(.isr_vector)) } > FLASH\n  .text : { *(.text*) *(.rodata*) } > FLASH\n'
+    + '  /DISCARD/ : { *(.ARM.exidx*) }\n  .data : { *(.data*) } > RAM AT > FLASH\n  .bss (NOLOAD) : { *(.bss*) *(COMMON) } > RAM\n'
+    + '  _estack = ORIGIN(RAM) + LENGTH(RAM);\n}\n',
+};
+for (const [dir, flags, soft] of THUMB) {
+  const lib = `/usr/arm-none-eabi/lib/${dir}`;
+  let t = await step(`clang m.c (${dir})`, () => runClang(['clang', ...flags, '-O2', '-Wall', '-ffreestanding', '-c', 'm.c', '-o', 'm.o'], thumb, { stderr }));
+  t = await step(`ld.lld (${dir})`, () => commands['ld.lld'](['-T', 'm.ld', 'm.o', `-L${lib}`, '--start-group', '-lc', '-lm', '-lclang_rt.builtins', '--end-group', '-o', 'm.elf'], t, { stderr }));
+  assert.equal(out, '', `${dir}: no message`);
+  let syms = '';
+  await commands.readobj(['--symbols', 'm.elf'], t, { stdout: (b) => { if (b) syms += new TextDecoder().decode(b); } });
+  for (const sym of ['sqrtf', 'snprintf', '__aeabi_uldivmod', ...(soft ? ['__aeabi_fmul'] : [])]) assert.match(syms, new RegExp(`Name: ${sym} `), `${dir}: ${sym}`);
+  if (!soft) assert.doesNotMatch(syms, /Name: __aeabi_fmul /, `${dir}: the FPU multiplies`);
+  for (const a of ['libc.a', 'libm.a', 'libclang_rt.builtins.a']) {
+    let attrs = '';
+    await commands.readobj(['--arch-specific', `${lib}/${a}`], {}, { stdout: (b) => { if (b) attrs += new TextDecoder().decode(b); } });
+    assert.match(attrs, /Microcontroller/, `${dir}/${a}: an M profile's`);
+    assert.match(attrs, /Thumb-2/, `${dir}/${a}: Thumb-2`);
+  }
+}
+console.log(`@silinx/clang-arm ${version}: the Thumb multilibs (${THUMB.map(([d]) => d).join(', ')}) linked a program with floating point, sqrtf, snprintf and a 64-bit division`);
