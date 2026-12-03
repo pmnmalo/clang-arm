@@ -1,7 +1,7 @@
 {
   "name": "@silinx/clang-arm",
   "version": "__VERSION__",
-  "description": "LLVM's clang and lld in WebAssembly, the ARM back end only, with an ARM sysroot (compiler-rt's builtins, picolibc): Cortex-A9 bare-metal programs compiled in the browser (Silinx)",
+  "description": "LLVM's clang and lld in WebAssembly, the ARM back end only, with an ARM sysroot (compiler-rt's builtins, picolibc): Cortex-A9 and Cortex-M3/M4 bare-metal programs compiled in the browser (Silinx)",
   "license": "Apache-2.0 WITH LLVM-exception AND Apache-2.0 AND ISC AND BSD-3-Clause",
   "repository": {
     "type": "git",

@@ -1,5 +1,6 @@
 # clang-arm: clang and lld in WebAssembly with the ARM back end only, and their ARM sysroot (build.sh), packaged as
-# @silinx/clang-arm and tested in Node (npm/test/test.mjs: a Cortex-A9 bare-metal program compiled, linked, read back).
+# @silinx/clang-arm and tested in Node (npm/test/test.mjs: a Cortex-A9 bare-metal program compiled, linked, read back;
+# a program linked with each Thumb multilib).
 # Two jobs: the native LLVM and the sysroot (compiler-rt's builtins, picolibc), then clang and lld for WASI (with the
 # first one's tablegens) and the package. A v* tag's run (v22.1.0-1: the LLVM's version and a build number) publishes
 # the package as a release and on npm with provenance (npm's trusted publishing: this repository and workflow, set on the
@@ -137,7 +138,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/*.tgz --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
-            --notes "clang and lld (LLVM ${GITHUB_REF_NAME%-*}) in WebAssembly with the ARM back end only, and their ARM sysroot (compiler-rt's builtins, picolibc), for Silinx: the npm package @silinx/clang-arm, run by @yowasp/runtime (bundled). Built and tested by this tag's CI run."
+            --notes "clang and lld (LLVM ${GITHUB_REF_NAME%-*}) in WebAssembly with the ARM back end only, and their ARM sysroot (compiler-rt's builtins, picolibc: the Cortex-A9's, the Cortex-M3's and M4's), for Silinx: the npm package @silinx/clang-arm, run by @yowasp/runtime (bundled). Built and tested by this tag's CI run."
       - name: Publish on npm
         run: |
           npm install -g npm@12

@@ -4,7 +4,9 @@
 # its LLVM with the WASI patch), the targets ARM instead of WebAssembly, and an ARM sysroot instead of WASI's:
 #   1. a native LLVM (its tblgens, clang and lld, ARM only): the WASI build's tablegen, and the sysroot's compiler;
 #   2. the sysroot (arm-prefix/usr): clang's resource headers, compiler-rt's builtins and picolibc for the Cortex-A9 in
-#      the ARM state with no floating-point unit (-mfloat-abi=soft, the startup Silinx writes not turning the VFP on);
+#      the ARM state with no floating-point unit (-mfloat-abi=soft, the startup Silinx writes not turning the VFP on),
+#      and for the Cortex-M3 and M4 in Thumb (Silinx's STM32 boards, pmnmalo/Silinx#6647: soft float, and the M4F's
+#      hard float), each in its folder of lib/ (MULTILIBS);
 #   3. clang and lld for WASI: one llvm-driver (clang, ld.lld, the binutils), its default target armv7a-none-eabi.
 # The versions pinned below; every source fetched at its commit.
 #   ./build.sh [native sysroot wasi]   (the stages to run, all by default; CI runs them as two jobs)
@@ -57,30 +59,50 @@ if has native && ! [ -x native-build/bin/clang -a -x native-build/bin/ld.lld -a 
 fi
 NATIVE=$HERE/native-build/bin
 
-# ---- 2. the sysroot: clang's headers (its resource directory, /usr), compiler-rt's builtins and picolibc (/usr/arm-none-eabi)
+# ---- 2. the sysroot: clang's headers (its resource directory, /usr), and compiler-rt's builtins and picolibc
+# (/usr/arm-none-eabi) for each multilib of MULTILIBS: its folder under lib/ (the Cortex-A9's at lib/ itself, where
+# Silinx's Zynq PS links them), clang's target, compiler-rt's (its architecture's name: armv7, armv7m, armv7em), its
+# flags and its CPU for meson; picolibc's headers are the same for each (checked), installed once.
+#   .                      the Zynq's Cortex-A9, ARM state, soft float (as before: unchanged)
+#   thumb/v7-m/nofp        a Cortex-M3 (the Blue Pill's STM32F103), Thumb, soft float
+#   thumb/v7e-m/nofp       a Cortex-M4 (the Nucleo-F401RE's STM32F401), Thumb, soft float
+#   thumb/v7e-m+fp/hard    a Cortex-M4F with its FPU, Thumb, the hard-float ABI
+MULTILIBS="
+.|${TARGET}|${RT_TARGET}|${ARM_FLAGS}|cortex-a9
+thumb/v7-m/nofp|thumbv7m-none-eabi|armv7m-none-eabi|-mcpu=cortex-m3 -mthumb -mfloat-abi=soft|cortex-m3
+thumb/v7e-m/nofp|thumbv7em-none-eabi|armv7em-none-eabi|-mcpu=cortex-m4 -mthumb -mfloat-abi=soft|cortex-m4
+thumb/v7e-m+fp/hard|thumbv7em-none-eabihf|armv7em-none-eabihf|-mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16|cortex-m4
+"
 SYSROOT=$HERE/arm-prefix/usr
 if has sysroot; then
 rm -rf arm-prefix && mkdir -p $SYSROOT/arm-none-eabi/lib
 cp -r native-build/lib/clang/*/include $SYSROOT/include
 
-cmake -G Ninja -B builtins-build -S llvm-src/compiler-rt \
-  -DCMAKE_SYSTEM_NAME=Generic -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
-  -DCMAKE_C_COMPILER=$NATIVE/clang -DCMAKE_ASM_COMPILER=$NATIVE/clang -DCMAKE_AR=$NATIVE/llvm-ar -DCMAKE_NM=$NATIVE/llvm-nm -DCMAKE_RANLIB=$NATIVE/llvm-ranlib \
-  -DCMAKE_C_COMPILER_TARGET=${RT_TARGET} -DCMAKE_ASM_COMPILER_TARGET=${RT_TARGET} \
-  -DCMAKE_C_FLAGS="${ARM_FLAGS} -O2 -ffunction-sections -fdata-sections" -DCMAKE_ASM_FLAGS="${ARM_FLAGS}" \
-  -DLLVM_CMAKE_DIR=$HERE/native-build/lib/cmake/llvm \
-  -DCOMPILER_RT_BAREMETAL_BUILD=ON -DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON -DCOMPILER_RT_BUILD_BUILTINS=ON \
-  -DCOMPILER_RT_BUILD_SANITIZERS=OFF -DCOMPILER_RT_BUILD_XRAY=OFF -DCOMPILER_RT_BUILD_LIBFUZZER=OFF -DCOMPILER_RT_BUILD_PROFILE=OFF \
-  -DCOMPILER_RT_BUILD_MEMPROF=OFF -DCOMPILER_RT_BUILD_ORC=OFF -DCOMPILER_RT_BUILD_CTX_PROFILE=OFF -DCOMPILER_RT_INCLUDE_TESTS=OFF \
-  -DCOMPILER_RT_OS_DIR=baremetal -DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=OFF
-cmake --build builtins-build
-RT=$(find builtins-build -name 'libclang_rt.builtins*.a' | head -1)
-test -n "$RT" || { echo "compiler-rt made no builtins library"; exit 1; }
-cp "$RT" $SYSROOT/arm-none-eabi/lib/libclang_rt.builtins.a
+# one multilib: <folder> <clang's target> <compiler-rt's target> <flags> <cpu>
+multilib() {
+  dir=$1; target=$2; rt_target=$3; flags=$4; cpu=$5
+  key=$(echo "$dir" | tr '/.+' '___')
+  lib=$SYSROOT/arm-none-eabi/lib/$dir
+  mkdir -p "$lib"
+  rm -rf "builtins-build-$key"
+  cmake -G Ninja -B "builtins-build-$key" -S llvm-src/compiler-rt \
+    -DCMAKE_SYSTEM_NAME=Generic -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+    -DCMAKE_C_COMPILER=$NATIVE/clang -DCMAKE_ASM_COMPILER=$NATIVE/clang -DCMAKE_AR=$NATIVE/llvm-ar -DCMAKE_NM=$NATIVE/llvm-nm -DCMAKE_RANLIB=$NATIVE/llvm-ranlib \
+    -DCMAKE_C_COMPILER_TARGET=${rt_target} -DCMAKE_ASM_COMPILER_TARGET=${rt_target} \
+    -DCMAKE_C_FLAGS="${flags} -O2 -ffunction-sections -fdata-sections" -DCMAKE_ASM_FLAGS="${flags}" \
+    -DLLVM_CMAKE_DIR=$HERE/native-build/lib/cmake/llvm \
+    -DCOMPILER_RT_BAREMETAL_BUILD=ON -DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON -DCOMPILER_RT_BUILD_BUILTINS=ON \
+    -DCOMPILER_RT_BUILD_SANITIZERS=OFF -DCOMPILER_RT_BUILD_XRAY=OFF -DCOMPILER_RT_BUILD_LIBFUZZER=OFF -DCOMPILER_RT_BUILD_PROFILE=OFF \
+    -DCOMPILER_RT_BUILD_MEMPROF=OFF -DCOMPILER_RT_BUILD_ORC=OFF -DCOMPILER_RT_BUILD_CTX_PROFILE=OFF -DCOMPILER_RT_INCLUDE_TESTS=OFF \
+    -DCOMPILER_RT_OS_DIR=baremetal -DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=OFF
+  cmake --build "builtins-build-$key"
+  RT=$(find "builtins-build-$key" -name 'libclang_rt.builtins*.a' | head -1)
+  test -n "$RT" || { echo "compiler-rt made no builtins library for $dir"; exit 1; }
+  cp "$RT" "$lib/libclang_rt.builtins.a"
 
-cat >picolibc-cross.txt <<END
+  cat >"picolibc-cross-$key.txt" <<END
 [binaries]
-c = ['$NATIVE/clang', '--target=${TARGET}', $(for f in ${ARM_FLAGS}; do printf "'%s', " $f; done)'-nostdlib']
+c = ['$NATIVE/clang', '--target=${target}', $(for f in ${flags}; do printf "'%s', " $f; done)'-nostdlib']
 c_ld = 'lld'
 ar = '$NATIVE/llvm-ar'
 nm = '$NATIVE/llvm-nm'
@@ -88,20 +110,32 @@ strip = '$NATIVE/llvm-strip'
 [host_machine]
 system = 'none'
 cpu_family = 'arm'
-cpu = 'cortex-a9'
+cpu = '${cpu}'
 endian = 'little'
 [properties]
 skip_sanity_check = true
 END
-rm -rf picolibc-build
-meson setup picolibc-build picolibc-src --cross-file picolibc-cross.txt \
-  -Dmultilib=false -Dpicocrt=false -Dsemihost=false -Dtests=false -Dspecsdir=none \
-  -Dthread-local-storage=false \
-  -Dprefix=$SYSROOT/arm-none-eabi -Dincludedir=include -Dlibdir=lib
-ninja -C picolibc-build install
-# (no thread-local storage: a bare-metal program on CPU 0, whose startup sets none up)
-# (the sysroot's files only: libc.a, libm.a and the headers)
-ls $SYSROOT/arm-none-eabi/lib
+  rm -rf "picolibc-build-$key" "picolibc-prefix-$key"
+  meson setup "picolibc-build-$key" picolibc-src --cross-file "picolibc-cross-$key.txt" \
+    -Dmultilib=false -Dpicocrt=false -Dsemihost=false -Dtests=false -Dspecsdir=none \
+    -Dthread-local-storage=false \
+    -Dprefix=$HERE/picolibc-prefix-$key -Dincludedir=include -Dlibdir=lib
+  ninja -C "picolibc-build-$key" install
+  # (no thread-local storage: a bare-metal program, whose startup sets none up)
+  cp -R $HERE/picolibc-prefix-$key/lib/. "$lib/"
+  if [ -d $SYSROOT/arm-none-eabi/include ]; then
+    diff -r $SYSROOT/arm-none-eabi/include $HERE/picolibc-prefix-$key/include || { echo "picolibc's headers for $dir differ from the first multilib's"; exit 1; }
+  else
+    cp -r $HERE/picolibc-prefix-$key/include $SYSROOT/arm-none-eabi/include
+  fi
+}
+
+echo "$MULTILIBS" | while IFS='|' read -r dir target rt_target flags cpu; do
+  test -n "$dir" || continue
+  multilib "$dir" "$target" "$rt_target" "$flags" "$cpu"
+done
+# (the sysroot's files only: each multilib's libc.a, libm.a and builtins, the headers)
+find $SYSROOT/arm-none-eabi/lib -name '*.a' | sort
 echo "${LLVM_VERSION}" > arm-prefix/llvm-version
 fi
 
