@@ -52,7 +52,7 @@ const thumb = {
     + 'void reset(void) { main(); for (;;) { } }\n'
     + '__attribute__((section(".isr_vector"), used)) void (* const vectors[])(void) = { (void (*)(void)) &_estack, reset };\n'
     + 'volatile float x = 2.0f; volatile uint64_t big = 12345678901234ull; char buf[32];\n'
-    + 'int main(void) { float r = sqrtf(x) * 1.5f; snprintf(buf, sizeof buf, "%d %lu", (int) (r * 100), (unsigned long) (big / 1000u)); return 0; }\n',
+    + 'int main(void) { float r = sqrtf(x) * expf(x) * 1.5f; snprintf(buf, sizeof buf, "%d %lu", (int) (r * 100), (unsigned long) (big / 1000u)); return 0; }\n',
   'm.ld': 'ENTRY(reset)\nMEMORY { FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 512K\n RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 96K }\n'
     + 'SECTIONS {\n  .isr_vector : { KEEP(*(.isr_vector)) } > FLASH\n  .text : { *(.text*) *(.rodata*) } > FLASH\n'
     + '  /DISCARD/ : { *(.ARM.exidx*) }\n  .data : { *(.data*) } > RAM AT > FLASH\n  .bss (NOLOAD) : { *(.bss*) *(COMMON) } > RAM\n'
@@ -65,8 +65,9 @@ for (const [dir, flags, soft] of THUMB) {
   assert.equal(out, '', `${dir}: no message`);
   let syms = '';
   await commands.readobj(['--symbols', 'm.elf'], t, { stdout: (b) => { if (b) syms += new TextDecoder().decode(b); } });
-  for (const sym of ['sqrtf', 'snprintf', '__aeabi_uldivmod', ...(soft ? ['__aeabi_fmul'] : [])]) assert.match(syms, new RegExp(`Name: ${sym} `), `${dir}: ${sym}`);
-  if (!soft) assert.doesNotMatch(syms, /Name: __aeabi_fmul /, `${dir}: the FPU multiplies`);
+  // (libm's expf on each; its sqrtf on soft float, the FPU's VSQRT.F32 on hard float: no call)
+  for (const sym of ['expf', 'snprintf', '__aeabi_uldivmod', ...(soft ? ['sqrtf', '__aeabi_fmul'] : [])]) assert.match(syms, new RegExp(`Name: ${sym} `), `${dir}: ${sym}`);
+  if (!soft) for (const sym of ['__aeabi_fmul', 'sqrtf']) assert.doesNotMatch(syms, new RegExp(`Name: ${sym} `), `${dir}: the FPU's, not ${sym}`);
   for (const a of ['libc.a', 'libm.a', 'libclang_rt.builtins.a']) {
     let attrs = '';
     await commands.readobj(['--arch-specific', `${lib}/${a}`], {}, { stdout: (b) => { if (b) attrs += new TextDecoder().decode(b); } });
@@ -74,4 +75,4 @@ for (const [dir, flags, soft] of THUMB) {
     assert.match(attrs, /Thumb-2/, `${dir}/${a}: Thumb-2`);
   }
 }
-console.log(`@silinx/clang-arm ${version}: the Thumb multilibs (${THUMB.map(([d]) => d).join(', ')}) linked a program with floating point, sqrtf, snprintf and a 64-bit division`);
+console.log(`@silinx/clang-arm ${version}: the Thumb multilibs (${THUMB.map(([d]) => d).join(', ')}) linked a program with floating point, sqrtf, expf, snprintf and a 64-bit division`);
