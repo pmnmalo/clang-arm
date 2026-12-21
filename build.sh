@@ -6,7 +6,8 @@
 #   2. the sysroot (arm-prefix/usr): clang's resource headers, compiler-rt's builtins and picolibc for the Cortex-A9 in
 #      the ARM state with no floating-point unit (-mfloat-abi=soft, the startup Silinx writes not turning the VFP on),
 #      and for the Cortex-M3 and M4 in Thumb (Silinx's STM32 boards, pmnmalo/Silinx#6647: soft float, and the M4F's
-#      hard float), each in its folder of lib/ (MULTILIBS);
+#      hard float), and for the Raspberry Pi Pico's RP2040 (a Cortex-M0+, ARMv6-M) and the Pico 2's RP2350 (a Cortex-M33,
+#      ARMv8-M Mainline) in Thumb, soft float (pmnmalo/Silinx#9231), each in its folder of lib/ (MULTILIBS);
 #   3. clang and lld for WASI: one llvm-driver (clang, ld.lld, the binutils), its default target armv7a-none-eabi.
 # The versions pinned below; every source fetched at its commit.
 #   ./build.sh [native sysroot wasi]   (the stages to run, all by default; CI runs them as two jobs)
@@ -61,17 +62,21 @@ NATIVE=$HERE/native-build/bin
 
 # ---- 2. the sysroot: clang's headers (its resource directory, /usr), and compiler-rt's builtins and picolibc
 # (/usr/arm-none-eabi) for each multilib of MULTILIBS: its folder under lib/ (the Cortex-A9's at lib/ itself, where
-# Silinx's Zynq PS links them), clang's target, compiler-rt's (its architecture's name: armv7, armv7m, armv7em), its
+# Silinx's Zynq PS links them), clang's target, compiler-rt's (its architecture's name: armv7, armv7m, armv7em, armv6m, armv8m.main), its
 # flags and its CPU for meson; picolibc's headers are the same for each (checked), installed once.
 #   .                      the Zynq's Cortex-A9, ARM state, soft float (as before: unchanged)
 #   thumb/v7-m/nofp        a Cortex-M3 (the Blue Pill's STM32F103), Thumb, soft float
 #   thumb/v7e-m/nofp       a Cortex-M4 (the Nucleo-F401RE's STM32F401), Thumb, soft float
 #   thumb/v7e-m+fp/hard    a Cortex-M4F with its FPU, Thumb, the hard-float ABI
+#   thumb/v6-m/nofp        a Cortex-M0+ (the Raspberry Pi Pico's RP2040), Thumb-1, soft float (it has no FPU)
+#   thumb/v8-m.main/nofp   a Cortex-M33 (the Raspberry Pi Pico 2's RP2350), Thumb, soft float
 MULTILIBS="
 .|${TARGET}|${RT_TARGET}|${ARM_FLAGS}|cortex-a9
 thumb/v7-m/nofp|thumbv7m-none-eabi|armv7m-none-eabi|-mcpu=cortex-m3 -mthumb -mfloat-abi=soft|cortex-m3
 thumb/v7e-m/nofp|thumbv7em-none-eabi|armv7em-none-eabi|-mcpu=cortex-m4 -mthumb -mfloat-abi=soft|cortex-m4
 thumb/v7e-m+fp/hard|thumbv7em-none-eabihf|armv7em-none-eabihf|-mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16|cortex-m4
+thumb/v6-m/nofp|thumbv6m-none-eabi|armv6m-none-eabi|-mcpu=cortex-m0plus -mthumb -mfloat-abi=soft|cortex-m0plus
+thumb/v8-m.main/nofp|thumbv8m.main-none-eabi|armv8m.main-none-eabi|-mcpu=cortex-m33 -mthumb -mfloat-abi=soft|cortex-m33
 "
 SYSROOT=$HERE/arm-prefix/usr
 if has sysroot; then

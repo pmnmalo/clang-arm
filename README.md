@@ -1,10 +1,11 @@
 # clang-arm
 
 LLVM's clang and lld built for WebAssembly (WASI) with the ARM back end only, and an ARM sysroot (clang's headers,
-compiler-rt's builtins, picolibc) for the Cortex-A9 in the ARM state with no floating-point unit, and for the Cortex-M3 and
-Cortex-M4 in Thumb. Silinx uses it to compile a Zynq's PS program (bare metal, in the on-chip memory,
+compiler-rt's builtins, picolibc) for the Cortex-A9 in the ARM state with no floating-point unit, and for the Cortex-M0+,
+Cortex-M3, Cortex-M4 and Cortex-M33 in Thumb. Silinx uses it to compile a Zynq's PS program (bare metal, in the on-chip memory,
 [pmnmalo/Silinx#5904](https://github.com/pmnmalo/Silinx/issues/5904)) and an STM32 board's program
-([pmnmalo/Silinx#6647](https://github.com/pmnmalo/Silinx/issues/6647)) in the browser edition.
+([pmnmalo/Silinx#6647](https://github.com/pmnmalo/Silinx/issues/6647)) and a Raspberry Pi Pico's
+([pmnmalo/Silinx#9231](https://github.com/pmnmalo/Silinx/issues/9231)) in the browser edition.
 
 It follows [YoWASP/clang](https://github.com/YoWASP/clang)'s recipe and its LLVM (llvmorg-22.1.0 with YoWASP's WASI patch),
 and is run by [@yowasp/runtime](https://github.com/YoWASP/runtime-js). The npm package is `@silinx/clang-arm`.
@@ -31,6 +32,8 @@ The sysroot is at `/usr` in the tools' file system: clang's resource headers in 
 | `lib/thumb/v7-m/nofp` | `thumbv7m-none-eabi` | `-mcpu=cortex-m3 -mthumb -mfloat-abi=soft` |
 | `lib/thumb/v7e-m/nofp` | `thumbv7em-none-eabi` | `-mcpu=cortex-m4 -mthumb -mfloat-abi=soft` |
 | `lib/thumb/v7e-m+fp/hard` | `thumbv7em-none-eabihf` | `-mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16` |
+| `lib/thumb/v6-m/nofp` | `thumbv6m-none-eabi` | `-mcpu=cortex-m0plus -mthumb -mfloat-abi=soft` (since 22.1.0-6) |
+| `lib/thumb/v8-m.main/nofp` | `thumbv8m.main-none-eabi` | `-mcpu=cortex-m33 -mthumb -mfloat-abi=soft` (since 22.1.0-6) |
 
 A program links its multilib's folder with `-L` (ld.lld run on its own picks none). The tools:
 `clang`, `ld.lld`, `ar`, `ranlib`, `nm`, `objcopy`, `objdump`, `readobj`, `size`, `strip`.

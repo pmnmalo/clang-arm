@@ -3,6 +3,14 @@
 What changed in each version of @silinx/clang-arm. Its versions are LLVM's and a build number (`22.1.0-5`), tagged
 `v22.1.0-5`; a tag's CI run publishes it.
 
+## 22.1.0-6
+
+- **Thumb multilibs for the Cortex-M0+ and Cortex-M33** ([pmnmalo/Silinx#9231](https://github.com/pmnmalo/Silinx/issues/9231),
+  C programs on its Raspberry Pi Pico boards): `MULTILIBS` gains `thumb/v6-m/nofp` (a Cortex-M0+, the Pico's RP2040:
+  ARMv6-M, Thumb-1, no FPU) and `thumb/v8-m.main/nofp` (a Cortex-M33, the Pico 2's RP2350: ARMv8-M Mainline, soft float),
+  each with its compiler-rt builtins and picolibc. The package's test links its program with each and checks each
+  multilib's libraries' architecture and Thumb by their build attributes. The other multilibs are unchanged.
+
 ## 22.1.0-5
 
 - **Thumb multilibs for the Cortex-M3 and Cortex-M4** ([pmnmalo/Silinx#7037](https://github.com/pmnmalo/Silinx/issues/7037),
