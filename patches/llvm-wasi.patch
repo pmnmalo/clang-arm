@@ -593,7 +593,7 @@ index d019673..0cf21f3 100644
      return false;
  
 diff --git a/llvm/lib/Support/Unix/Process.inc b/llvm/lib/Support/Unix/Process.inc
-index 1c0a297..1542b94 100644
+index 1c0a297..c830155 100644
 --- a/llvm/lib/Support/Unix/Process.inc
 +++ b/llvm/lib/Support/Unix/Process.inc
 @@ -19,9 +19,11 @@
@@ -678,7 +678,20 @@ index 1c0a297..1542b94 100644
  }
  
  bool Process::StandardInIsUserInput() {
-@@ -320,7 +339,7 @@ static unsigned getColumns(int FileID) {
+@@ -299,7 +318,11 @@ bool Process::StandardErrIsDisplayed() {
+ }
+ 
+ bool Process::FileDescriptorIsDisplayed(int fd) {
+-#if HAVE_ISATTY
++#if defined(__wasi__)
++  // The host's streams say they are terminals; a program reads them. (A stream
++  // that is displayed is one with colors: raw_ostream::has_colors().)
++  return false;
++#elif HAVE_ISATTY
+   return isatty(fd);
+ #else
+   // If we don't have isatty, just return false.
+@@ -320,7 +343,7 @@ static unsigned getColumns(int FileID) {
    // instead if it isn't available.
    unsigned Columns = 0;
  
@@ -687,17 +700,6 @@ index 1c0a297..1542b94 100644
    struct winsize ws;
    if (ioctl(FileID, TIOCGWINSZ, &ws) == 0)
      Columns = ws.ws_col;
-@@ -366,6 +385,10 @@ static bool terminalHasColors() {
- }
- 
- bool Process::FileDescriptorHasColors(int fd) {
-+#if defined(__wasi__)
-+  // What reads the messages is a program: no colors unless they are asked for.
-+  return false;
-+#endif
-   // A file descriptor has colors if it is displayed and the terminal has
-   // colors.
-   return FileDescriptorIsDisplayed(fd) && terminalHasColors();
 diff --git a/llvm/lib/Support/Unix/Program.inc b/llvm/lib/Support/Unix/Program.inc
 index 489ca03..06a24e5 100644
 --- a/llvm/lib/Support/Unix/Program.inc
