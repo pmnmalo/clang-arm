@@ -77,7 +77,7 @@ jobs:
         timeout-minutes: 330
         run: |
           ccache --max-size=4G -z > /dev/null
-          ./build.sh wasi > build-wasi.log 2>&1 || { tail -60 build-wasi.log; exit 1; }
+          ./build.sh wasi > build-wasi.log 2>&1 || { grep -E -A6 'error:' build-wasi.log | head -300; tail -30 build-wasi.log; exit 1; }
           ccache -s | tail -5
       - uses: actions/cache/save@v4
         if: always()
