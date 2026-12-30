@@ -17,6 +17,20 @@ index d7f7a0b..66d6c5b 100644
  #define CLANG_ABI LLVM_ATTRIBUTE_VISIBILITY_DEFAULT
  #define CLANG_ABI_EXPORT LLVM_ATTRIBUTE_VISIBILITY_DEFAULT
  #define CLANG_TEMPLATE_ABI
+diff --git a/clang/lib/AST/ByteCode/Interp.cpp b/clang/lib/AST/ByteCode/Interp.cpp
+index 46d161e..6e3bee4 100644
+--- a/clang/lib/AST/ByteCode/Interp.cpp
++++ b/clang/lib/AST/ByteCode/Interp.cpp
+@@ -42,7 +42,8 @@ using namespace clang::interp;
+ // MIPS and PPC can't tail-call external calls, which is a problem for
+ // InterpNext.
+ #if defined(_MSC_VER) || defined(__powerpc__) || !defined(MUSTTAIL) ||         \
+-    defined(__i386__) || defined(__sparc__) || defined(__mips__)
++    defined(__i386__) || defined(__sparc__) || defined(__mips__) ||            \
++    (defined(__wasm__) && !defined(__wasm_tail_call__))
+ #undef MUSTTAIL
+ #define MUSTTAIL
+ #define USE_TAILCALLS 0
 diff --git a/clang/lib/Driver/Driver.cpp b/clang/lib/Driver/Driver.cpp
 index e606cdc..7743813 100644
 --- a/clang/lib/Driver/Driver.cpp
