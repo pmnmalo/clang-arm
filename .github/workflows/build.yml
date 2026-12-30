@@ -77,6 +77,8 @@ jobs:
         timeout-minutes: 330
         run: |
           ccache --max-size=4G -z > /dev/null
+          # (a line a minute: the memory left and the file being built, said even if the machine is lost)
+          while sleep 60; do echo "$(date -u +%H:%M) $(free -m | awk '/Mem|Swap/ { printf "%s %s of %s MB; ", $1, $3, $2 }') $(tail -1 build-wasi.log | cut -c1-120)"; done &
           ./build.sh wasi > build-wasi.log 2>&1 || { grep -E -A6 'error:' build-wasi.log | head -300; tail -30 build-wasi.log; exit 1; }
           ccache -s | tail -5
       - uses: actions/cache/save@v4
