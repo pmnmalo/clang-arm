@@ -7,8 +7,8 @@ Cortex-M3, Cortex-M4 and Cortex-M33 in Thumb. Silinx uses it to compile a Zynq's
 ([pmnmalo/Silinx#6647](https://github.com/pmnmalo/Silinx/issues/6647)) and a Raspberry Pi Pico's
 ([pmnmalo/Silinx#9231](https://github.com/pmnmalo/Silinx/issues/9231)) in the browser edition.
 
-It follows [YoWASP/clang](https://github.com/YoWASP/clang)'s recipe and its LLVM (llvmorg-22.1.0 with YoWASP's WASI patch),
-and is run by [@yowasp/runtime](https://github.com/YoWASP/runtime-js). The npm package is `@silinx/clang-arm`.
+It follows [YoWASP/clang](https://github.com/YoWASP/clang)'s recipe, with LLVM's own source (llvmorg-23.1.8) and
+YoWASP's WASI patch ported to it (`patches/llvm-wasi.patch`), and is run by [@yowasp/runtime](https://github.com/YoWASP/runtime-js). The npm package is `@silinx/clang-arm`.
 
 ## Use
 
@@ -42,7 +42,7 @@ A program links its multilib's folder with `-L` (ld.lld run on its own picks non
 
 `./build.sh [native sysroot wasi]` on Linux (x86-64), then `npm/`: `node prepare.mjs && npm install && npm run all`. The
 versions are pinned in `build.sh`. `.github/workflows/build.yml` builds the package, tests it in Node
-(`npm/test/test.mjs`), and on a `v*` tag (the LLVM's version and a build number: `v22.1.0-1`) publishes it as a release
+(`npm/test/test.mjs`), and on a `v*` tag (the LLVM's version and a build number: `v23.1.8-1`) publishes it as a release
 and on npm, with provenance (trusted publishing, no token). What changed in each version is in CHANGELOG.md.
 
 ## Licence

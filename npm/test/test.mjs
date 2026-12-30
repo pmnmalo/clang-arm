@@ -82,3 +82,10 @@ for (const [dir, flags, soft, arch, isa] of THUMB) {
   }
 }
 console.log(`@silinx/clang-arm ${version}: the Thumb multilibs (${THUMB.map(([d]) => d).join(', ')}) linked a program with floating point, sqrtf, expf, snprintf and a 64-bit division`);
+
+// (an error by its file and line, with no color codes: Silinx reads it)
+let failed;
+out = '';
+try { await runClang(['clang', ...THUMB[0][1], '-c', 'bad.c', '-o', 'x.o'], { 'bad.c': 'int f(void) {\n  return x;\n}\n' }, { stderr }); } catch (e) { failed = e; }
+assert.equal(failed?.code, 1, 'an error of the program ends with 1');
+assert.match(out, /^bad\.c:2:10: error: use of undeclared identifier 'x'\n/);
