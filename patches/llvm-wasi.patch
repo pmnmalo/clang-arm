@@ -593,7 +593,7 @@ index d019673..0cf21f3 100644
      return false;
  
 diff --git a/llvm/lib/Support/Unix/Process.inc b/llvm/lib/Support/Unix/Process.inc
-index 1c0a297..7430b5c 100644
+index 1c0a297..1542b94 100644
 --- a/llvm/lib/Support/Unix/Process.inc
 +++ b/llvm/lib/Support/Unix/Process.inc
 @@ -19,9 +19,11 @@
@@ -687,6 +687,17 @@ index 1c0a297..7430b5c 100644
    struct winsize ws;
    if (ioctl(FileID, TIOCGWINSZ, &ws) == 0)
      Columns = ws.ws_col;
+@@ -366,6 +385,10 @@ static bool terminalHasColors() {
+ }
+ 
+ bool Process::FileDescriptorHasColors(int fd) {
++#if defined(__wasi__)
++  // What reads the messages is a program: no colors unless they are asked for.
++  return false;
++#endif
+   // A file descriptor has colors if it is displayed and the terminal has
+   // colors.
+   return FileDescriptorIsDisplayed(fd) && terminalHasColors();
 diff --git a/llvm/lib/Support/Unix/Program.inc b/llvm/lib/Support/Unix/Program.inc
 index 489ca03..06a24e5 100644
 --- a/llvm/lib/Support/Unix/Program.inc
