@@ -30,6 +30,28 @@ index e606cdc..7743813 100644
        getpid();
  #else
        0;
+diff --git a/clang/tools/driver/driver.cpp b/clang/tools/driver/driver.cpp
+index d4d913a..82a7868 100644
+--- a/clang/tools/driver/driver.cpp
++++ b/clang/tools/driver/driver.cpp
+@@ -55,7 +55,7 @@
+ #include <optional>
+ #include <set>
+ #include <system_error>
+-#if LLVM_ON_UNIX
++#if LLVM_ON_UNIX && !defined(__wasi__)
+ #include <signal.h>
+ #endif
+ 
+@@ -474,7 +474,7 @@ int clang_main(int Argc, char **Argv, const llvm::ToolContext &ToolContext) {
+     Res = 1;
+ #endif
+ 
+-#if LLVM_ON_UNIX
++#if LLVM_ON_UNIX && !defined(__wasi__)
+   // On Unix, signals are represented by return codes of 128 plus the signal
+   // number. If the return code indicates it was from a signal handler, raise
+   // the signal so that the exit code includes the signal number, as required
 diff --git a/libcxx/src/filesystem/operations.cpp b/libcxx/src/filesystem/operations.cpp
 index cd55b79..57a0cae 100644
 --- a/libcxx/src/filesystem/operations.cpp
@@ -342,7 +364,7 @@ index 8b839c7..13d8ce8 100644
 +#if defined(__wasi__)
 +// WASI does not have signals.
 +void llvm::sys::AddSignalHandler(sys::SignalHandlerCallback FnPtr,
-+                                 void *Cookie) {}
++                                 void *Cookie, bool) {}
 +void llvm::sys::RunInterruptHandlers() {}
 +void sys::CleanupOnSignal(uintptr_t Context) {}
 +bool llvm::sys::RemoveFileOnSignal(StringRef Filename, std::string *ErrMsg) {
