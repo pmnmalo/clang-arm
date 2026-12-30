@@ -1,7 +1,18 @@
 # Changelog
 
-What changed in each version of @silinx/clang-arm. Its versions are LLVM's and a build number (`22.1.0-5`), tagged
-`v22.1.0-5`; a tag's CI run publishes it.
+What changed in each version of @silinx/clang-arm. Its versions are LLVM's and a build number (`23.1.8-1`), tagged
+`v23.1.8-1`; a tag's CI run publishes it.
+
+## 23.1.8-1
+
+- **LLVM 23.1.8** ([pmnmalo/Silinx#11271](https://github.com/pmnmalo/Silinx/issues/11271)), 22.1.0 before: from LLVM's own
+  source, with YoWASP's WASI patch ported to it (`patches/llvm-wasi.patch`, which says what is Silinx's in it), as YoWASP has
+  no LLVM 23. picolibc (1.8.12) and wasi-sdk (29) are the same.
+- An error's message has no color codes, as before: LLVM 23 would colour it, taking the WebAssembly host's streams for a
+  terminal.
+  The package's test checks it.
+- Software floating point takes about half the cycles on the Cortex-M3, M4 and A9: compiler-rt's new routines.
+- The build checks wasi-sdk's archive by its SHA-256, and the notices name what else is linked into the tools.
 
 ## 22.1.0-6
 

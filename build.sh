@@ -1,7 +1,7 @@
 #!/bin/sh -ex
 # clang-arm: LLVM's clang and lld built for WebAssembly (WASI) with the ARM back end only, for Silinx (pmnmalo/Silinx#5904:
 # a Zynq's PS program, Cortex-A9 bare metal, compiled in the browser edition). YoWASP's recipe (YoWASP/clang's build.sh,
-# its LLVM with the WASI patch), the targets ARM instead of WebAssembly, and an ARM sysroot instead of WASI's:
+# its WASI patch of LLVM: patches/), the targets ARM instead of WebAssembly, and an ARM sysroot instead of WASI's:
 #   1. a native LLVM (its tblgens, clang and lld, ARM only): the WASI build's tablegen, and the sysroot's compiler;
 #   2. the sysroot (arm-prefix/usr): clang's resource headers, compiler-rt's builtins and picolibc for the Cortex-A9 in
 #      the ARM state with no floating-point unit (-mfloat-abi=soft, the startup Silinx writes not turning the VFP on),
@@ -12,16 +12,17 @@
 # The versions pinned below; every source fetched at its commit.
 #   ./build.sh [native sysroot wasi]   (the stages to run, all by default; CI runs them as two jobs)
 
-# pinned: {"kind":"commit","name":"LLVM (YoWASP's llvm-project: llvmorg-22.1.0 and its WASI patch)","repo":"YoWASP/llvm-project","match":"LLVM_REF=(?<commit>[0-9a-f]{40})"}
-LLVM_REPO=https://github.com/YoWASP/llvm-project
-LLVM_REF=97196c8eeb1d495fa43bb8af2fb26af5ef5b89fb
-LLVM_VERSION=22.1.0
+# pinned: {"kind":"tag","name":"LLVM (@silinx/clang-arm)","repo":"llvm/llvm-project","match":"LLVM_VERSION=(?<tag>[\\d.]+)","prefix":"llvmorg-"}
+LLVM_REPO=https://github.com/llvm/llvm-project
+LLVM_REF=8bd1f7f0e77138b8a5a310dd1d74e74510aa32a3
+LLVM_VERSION=23.1.8
 # pinned: {"kind":"tag","name":"picolibc","repo":"picolibc/picolibc","match":"PICOLIBC_TAG=(?<tag>[\\d.]+)"}
 PICOLIBC_REPO=https://github.com/picolibc/picolibc
 PICOLIBC_TAG=1.8.12
 PICOLIBC_REF=2ae376c6cdf4fef90ca2388ecf7a07457fa63cff
-# (YoWASP's for this LLVM)
+# (the one YoWASP's recipe has; its Linux x86-64 archive's SHA-256)
 WASI_VER=29
+WASI_SHA256=87d1d1a2879d139cdc624b968efad3d4a97b8078cdff95e63ac88ecafd1a0171
 
 STAGES=${*:-native sysroot wasi}
 has() { case " $STAGES " in *" $1 "*) return 0 ;; esac; return 1; }
@@ -37,13 +38,17 @@ fetch() { # <dir> <repo> <commit>
   test "$(git -C "$1" rev-parse HEAD)" = "$3"
 }
 fetch llvm-src $LLVM_REPO $LLVM_REF
-# (our patches on YoWASP's: patches/*.patch, each said in its header)
+# (LLVM's own source and patches/*.patch, each said in its header)
 for p in $HERE/patches/*.patch; do git -C llvm-src apply --reverse --check "$p" 2>/dev/null || git -C llvm-src apply "$p"; done   # (applied once; one that no longer applies fails the build)
 fetch picolibc-src $PICOLIBC_REPO $PICOLIBC_REF
 export SOURCE_DATE_EPOCH=$(git -C llvm-src log -1 --format=%ct)
 
 WASI_SDK=wasi-sdk-${WASI_VER}.0-x86_64-linux
-if has wasi && ! [ -d ${WASI_SDK} ]; then curl -fsSL https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${WASI_VER}/${WASI_SDK}.tar.gz | tar xzf -; fi
+if has wasi && ! [ -d ${WASI_SDK} ]; then
+  curl -fsSL -o wasi-sdk.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${WASI_VER}/${WASI_SDK}.tar.gz
+  echo "${WASI_SHA256}  wasi-sdk.tar.gz" | sha256sum -c -
+  tar xzf wasi-sdk.tar.gz && rm wasi-sdk.tar.gz
+fi
 WASI_SDK_PATH=$HERE/${WASI_SDK}
 
 # ---- 1. the native LLVM: tblgens, clang, lld (ARM only)
@@ -200,5 +205,5 @@ cmake -G Ninja -B llvm-build -S llvm-src/llvm \
   -DLLD_BUILD_TOOLS=OFF \
   -DDEFAULT_SYSROOT=/usr/arm-none-eabi \
   -DCLANG_RESOURCE_DIR=/usr
-cmake --build llvm-build --target llvm-driver
+cmake --build llvm-build --target llvm-driver -- -k 0   # (-k 0: a file that does not compile stops no other, so one run shows them all)
 ls -l llvm-build/bin/llvm

@@ -1,5 +1,5 @@
 // package.json from package-in.json: its version the LLVM's and the package's build number, RELEASE_VERSION (a v* tag's:
-// v22.1.0-1 -> 22.1.0-1) when given, else the LLVM's and -dev.<the commits of this repository>.
+// v23.1.8-1 -> 23.1.8-1) when given, else the LLVM's and -dev.<the commits of this repository>.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const llvm = fs.readFileSync('../arm-prefix/llvm-version', 'utf8').trim();
